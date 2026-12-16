@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: air-quality-app
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DEFAULT_CITY
+        value: Bengaluru
+      - key: DATA_PATH
+        value: data/city_day.csv
+      - key: ALLOWED_ORIGINS
+        value: "*"   # same-origin frontend+API; set to your Render URL/origins if you split frontend later
+      - key: ADMIN_TOKEN
+        generateValue: true

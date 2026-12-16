@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Air Quality Forecast</title>
+  <meta name="description" content="Next-day PM2.5 forecast and health advisory powered by a Random Forest model.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+  </div>
+
+  <div class="app">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="4.5" fill="currentColor" opacity="0.9"/>
+            <path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <p class="brand-name">AirWatch</p>
+          <p class="brand-tag">PM2.5 forecast &amp; health advisory</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="source-pill" id="sourcePill" title="Active data source">
+          <span class="dot" id="sourceDot"></span>
+          <span id="sourceLabel">Loading...</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">Next-day air quality outlook</p>
+        <h1>Know what you’ll breathe <span class="accent">tomorrow.</span></h1>
+        <p class="intro-sub">A Random Forest model trained on historical pollutant data predicts tomorrow’s PM2.5 and translates it into a clear health recommendation.</p>
+      </section>
+
+      <!-- Controls -->
+      <section class="panel controls-panel">
+        <div class="controls-grid">
+          <div class="field">
+            <label class="field-label" for="citySelect">City</label>
+            <div class="select-wrap">
+              <select id="citySelect" class="input">
+                <option value="">Loading cities...</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="daysSelect">History range</label>
+            <div class="select-wrap">
+              <select id="daysSelect" class="input">
+                <option value="14">Last 14 days</option>
+                <option value="30" selected>Last 30 days</option>
+                <option value="60">Last 60 days</option>
+                <option value="90">Last 90 days</option>
+              </select>
+            </div>
+          </div>
+          <div class="field field-action">
+            <label class="field-label" aria-hidden="true">&nbsp;</label>
+            <button class="btn btn-primary" id="refreshBtn" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 12a8 8 0 0 1-13.66 5.66L4 15m0-3a8 8 0 0 1 13.66-5.66L20 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="upload-row">
+          <div class="upload-copy">
+            <p class="upload-title">Use your own data</p>
+            <p class="upload-desc">Upload a CSV with <code>Date</code> and <code>PM2.5</code> columns (optional: <code>City</code>, PM10, NO2, SO2, CO, O3). The model trains on upload.</p>
+          </div>
+          <div class="upload-actions">
+            <input type="file" id="csvFile" accept=".csv,text/csv" class="file-input" aria-label="Choose CSV file">
+            <label for="csvFile" class="btn btn-secondary" id="fileLabel">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M4 20h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span id="fileLabelText">Choose CSV</span>
+            </label>
+            <button class="btn btn-primary btn-compact" id="uploadBtn" type="button" disabled>Upload &amp; train</button>
+            <button class="btn btn-ghost btn-compact" id="resetDatasetBtn" type="button" title="Switch back to the built-in dataset">Use built-in data</button>
+          </div>
+        </div>
+        <p class="dataset-meta" id="datasetMeta">Using the built-in dataset.</p>
+      </section>
+
+      <div id="statusBar" class="status-bar" role="status" aria-live="polite"></div>
+
+      <!-- Forecast + Summary -->
+      <section class="grid-two">
+        <article class="panel forecast-card" id="forecastCard">
+          <div class="card-top">
+            <div>
+              <p class="card-label">Tomorrow’s forecast</p>
+              <p class="forecast-city" id="forecastCity">—</p>
+            </div>
+            <div class="category-badge" id="categoryBadge">
+              <span class="badge-dot"></span>
+              <span id="categoryText">—</span>
+            </div>
+          </div>
+
+          <div class="forecast-main">
+            <div class="pm-value-wrap">
+              <span class="pm-value" id="pmValue">—</span>
+              <span class="pm-unit">µg/m³</span>
+            </div>
+            <p class="pm-label">Predicted PM2.5</p>
+          </div>
+
+          <div class="advice-box" id="adviceBox">
+            <div class="advice-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div>
+              <p class="advice-title">Health advice</p>
+              <p class="advice-text" id="adviceText">Loading forecast...</p>
+            </div>
+          </div>
+
+          <div class="forecast-meta">
+            <div class="meta-item">
+              <span class="meta-label">Forecast for</span>
+              <span class="meta-value" id="forecastDate">—</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Last observed</span>
+              <span class="meta-value" id="lastObserved">—</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Model trained</span>
+              <span class="meta-value" id="trainedAt">—</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel stats-card">
+          <div class="card-top">
+            <div>
+              <p class="card-label">Model performance</p>
+              <p class="card-sub">Held-out test split (last 20%, time-ordered)</p>
+            </div>
+            <button class="btn btn-ghost btn-small" id="retrainToggle" type="button" title="Show retrain options">Retrain</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat">
+              <p class="stat-label">RF MAE</p>
+              <p class="stat-value" id="maeValue">—</p>
+              <p class="stat-note">µg/m³ avg. error</p>
+            </div>
+            <div class="stat">
+              <p class="stat-label">RF RMSE</p>
+              <p class="stat-value" id="rmseValue">—</p>
+              <p class="stat-note">penalizes large misses</p>
+            </div>
+            <div class="stat">
+              <p class="stat-label">R² score</p>
+              <p class="stat-value" id="r2Value">—</p>
+              <p class="stat-note">closer to 1 is better</p>
+            </div>
+            <div class="stat">
+              <p class="stat-label">Category accuracy</p>
+              <p class="stat-value" id="catAccValue">—</p>
+              <p class="stat-note">correct AQI band</p>
+            </div>
+          </div>
+
+          <div class="compare-block">
+            <p class="compare-title">vs. persistence baseline <span class="muted">(tomorrow = today)</span></p>
+            <div class="compare-rows">
+              <div class="compare-row">
+                <span class="compare-name">Persistence MAE</span>
+                <span class="compare-val" id="baseMae">—</span>
+              </div>
+              <div class="compare-row">
+                <span class="compare-name">Random Forest MAE</span>
+                <span class="compare-val good" id="rfMae">—</span>
+              </div>
+              <div class="compare-row">
+                <span class="compare-name">Training / test samples</span>
+                <span class="compare-val" id="sampleCounts">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="retrain-box" id="retrainBox" hidden>
+            <label class="field-label" for="adminToken">Admin token <span class="muted">(required only for retrain)</span></label>
+            <div class="retrain-row">
+              <input type="password" id="adminToken" class="input" placeholder="X-API-Key value" autocomplete="off">
+              <button class="btn btn-secondary btn-compact" id="retrainBtn" type="button">Retrain model</button>
+            </div>
+            <p class="retrain-note">Retrain is optional. It rebuilds the model for the selected city using the active dataset.</p>
+          </div>
+        </article>
+      </section>
+
+      <!-- History chart -->
+      <section class="panel chart-panel">
+        <div class="card-top chart-top">
+          <div>
+            <p class="card-label">PM2.5 history</p>
+            <p class="card-sub" id="historySubtitle">Recent observed daily PM2.5 for the selected city.</p>
+          </div>
+          <div class="chart-legend" id="chartLegend">
+            <span class="legend-item"><span class="swatch" style="--swatch:#3a9d6a"></span>Good</span>
+            <span class="legend-item"><span class="swatch" style="--swatch:#7a9a2a"></span>Satisfactory</span>
+            <span class="legend-item"><span class="swatch" style="--swatch:#d4a017"></span>Moderate</span>
+            <span class="legend-item"><span class="swatch" style="--swatch:#e07a2f"></span>Poor</span>
+            <span class="legend-item"><span class="swatch" style="--swatch:#d9534f"></span>Very Poor</span>
+            <span class="legend-item"><span class="swatch" style="--swatch:#8b2e3a"></span>Severe</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="historyChart" aria-label="PM2.5 history chart" role="img"></canvas>
+          <div class="chart-tooltip" id="chartTooltip" aria-hidden="true"></div>
+          <div class="chart-empty" id="chartEmpty" hidden>No history data available.</div>
+        </div>
+      </section>
+
+      <!-- Future projection chart -->
+      <section class="panel chart-panel">
+        <div class="card-top chart-top">
+          <div>
+            <p class="card-label">Future outlook (projected)</p>
+            <p class="card-sub" id="futureSubtitle">Projected PM2.5 for upcoming days based on iterative model predictions. This is an indicative trend, not an official AQI forecast.</p>
+          </div>
+          <div class="future-controls">
+            <label class="future-label" for="futureDaysSelect">Projection</label>
+            <div class="select-wrap select-wrap-small">
+              <select id="futureDaysSelect" class="input input-small">
+                <option value="7" selected>Next 7 days</option>
+                <option value="14">Next 14 days</option>
+                <option value="30">Next 30 days</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="chart-legend chart-legend-left">
+          <span class="legend-item"><span class="swatch" style="--swatch:#3a8fb8"></span>Projected PM2.5</span>
+          <span class="legend-item"><span class="swatch swatch-muted" style="--swatch:#2f7d66"></span>Last observed</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="futureChart" aria-label="Projected future PM2.5 chart" role="img"></canvas>
+          <div class="chart-tooltip" id="futureTooltip" aria-hidden="true"></div>
+          <div class="chart-empty" id="futureEmpty" hidden>No projection data available.</div>
+        </div>
+        <p class="chart-note" id="futureNote">Projection uses the model’s next-day prediction iteratively. Accuracy decreases the further out it goes.</p>
+      </section>
+
+      <!-- Bands -->
+      <section class="panel bands-panel">
+        <div class="card-top">
+          <div>
+            <p class="card-label">Air quality bands</p>
+            <p class="card-sub">PM2.5 concentration ranges and the recommended response.</p>
+          </div>
+        </div>
+        <div class="bands-grid" id="bandsGrid">
+          <!-- filled by JS -->
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p><span class="footer-brand">AirWatch</span> &middot; Built with FastAPI, scikit-learn, and vanilla JS.</p>
+      <p class="footer-note">Forecasts are model estimates based on historical patterns. For official advisories, consult your local pollution control authority.</p>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
