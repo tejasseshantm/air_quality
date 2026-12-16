@@ -3,12 +3,12 @@ services:
     name: air-quality-app
     runtime: python
     plan: free
-    buildCommand: pip install -r backend/requirements.txt
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: bash render-build.sh
+    startCommand: bash render-start.sh
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.9
+        value: "3.11.9"
       - key: DEFAULT_CITY
         value: Bengaluru
       - key: DATA_PATH
